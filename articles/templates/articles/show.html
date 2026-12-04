@@ -1,0 +1,8 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}{{ article.title }}{% endblock %}
+
+{% block content %}
+  {% include "components/card.html" with title=article.title content=article.body %}
+  <p><a href="{% url "articles:index" %}">一覧へ戻る</a></p>
+{% endblock %}
