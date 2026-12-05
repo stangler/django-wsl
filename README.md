@@ -3,7 +3,7 @@
 Django 学び直し用のリポジトリです。WSL 上の環境構築手順と、学習ダッシュボードで進めた内容のメモをここに残します。あとから見直して復習するための記録です。
 
 - 学習の進め方：ダッシュボードのモジュール順に、1日1時間ペースを目安
-- 進捗サマリ**3 / 14 モジュール完了**（フェーズ1 進行中）
+- 進捗サマリ：**3 / 14 モジュール完了**（フェーズ1 進行中）
 
 ---
 
@@ -16,8 +16,9 @@ Django 学び直し用のリポジトリです。WSL 上の環境構築手順と
 **やったこと**
 
 - WSL2（Ubuntu）上で、mise を使って Python 3.12 をインストール
+- `mkdir django-wsl` で作業ディレクトリを作成し、`cd` で移動
 - uv で仮想環境を作成し、Django をインストール
-- `django-admin startproject config .` でロジェクト作成、`python manage.py startapp articles` でアプリ作成
+- `django-admin startproject config .` でプロジェクト作成、`python manage.py startapp articles` でアプリ作成
 - `settings.py` に `articles` を `INSTALLED_APPS` に追加
 - `python manage.py shell` で User モデルを1件作成し、取得・削除まで行った
 - `python manage.py runserver` で開発サーバーを起動し、ウェルカムページの表示を確認
@@ -25,6 +26,7 @@ Django 学び直し用のリポジトリです。WSL 上の環境構築手順と
 **他フレームワークとの違いメモ**
 
 - バージョン管理は mise（Python は `mise install python@3.12`）、パッケージ管理は uv（`uv pip install django`）
+- プロジェクト作成は Laravel が `composer create-project laravel/laravel <app_name>`、Rails が `rails new <app_name>`、Django が `django-admin startproject <project_name> .`。Laravel・Rails は新しいディレクトリを自動で作るが、Django の末尾 `.` は「今のディレクトリに作る」指定なので、先に `mkdir` と `cd` で作業ディレクトリを用意する（`.` を付けないと `config/` の中にさらに `config/` ができる入れ子になる）
 - `python manage.py` が Laravel の `php artisan` / Rails の `rails` に相当する
 - Django は「プロジェクト」と「アプリ」の2層構造。プロジェクトは `startproject`、アプリは `startapp` で作成
 - デフォルトで SQLite を使用するため、学習用途では追加設定なしで使える
@@ -84,7 +86,7 @@ exit()
 
 | 項目 | Laravel | Rails | Django |
 |------|---------|-------|--------|
-| プロジェクト作成 | `composer create-project` | `rails new` | `django-admin startproject` |
+| プロジェクト作成 | `composer create-project laravel/laravel <app_name>` | `rails new <app_name>` | `django-admin startproject <project_name> .`（事前に `mkdir` / `cd`） |
 | アプリ作成 | 組み込み | 組み込み | `python manage.py startapp` |
 | 開発サーバー | `php artisan serve` | `rails server` | `python manage.py runserver` |
 | シェル | `php artisan tinker` | `rails console` | `python manage.py shell` |
@@ -111,7 +113,7 @@ exit()
 **つまずいた点・注意点**
 
 - Django のルート確認コマンド（`route:list` 相当）は標準ではない。`django-extensions` を入れると `show_urls` が使える
-- ルート `/` には何も定義していないので、 `/articles/` からアクセスする必要がある
+- ルート `/` には何も定義していないので、`/articles/` からアクセスする必要がある
 
 #### 手を動かす課題：記事CRUDのルートを手書きで定義する
 
@@ -214,14 +216,14 @@ uv run python manage.py runserver
 - 存在しない ID は `Http404` を `raise` して 404 にする
 - ブラウザで `/articles/`、`/articles/1/`、`/articles/999/`（404）を確認
 
-**他フレームークとの違いメモ**
+**他フレームワークとの違いメモ**
 
 - Django Template の `{% extends %}` / `{% block %}` は、Blade の `@extends` / `@section` や ERB の `yield` / `content_for` に相当する
 - 値の出力は `{{ }}` が自動エスケープ、`{{ x|safe }}` がエスケープなし（Blade の `{!! !!}`、ERB の `raw` に相当）
 - ルートURLは `{% url "articles:show" article.id %}` で生成（Blade の `route()`、ERB の `article_path` に相当）
 - テンプレートの探索パスは `INSTALLED_APPS` に登録されたアプリの `templates/` ディレクトリ
 
-**つまずいた点注意点**
+**つまずいた点・注意点**
 
 - `INSTALLED_APPS` に `articles` を追加しないとテンプレートが見つからない（TemplateDoesNotExist）
 - `raise Http404(...)` で 404 を返す（Laravel の `abort(404)`、Rails の `head :not_found` に相当）
@@ -347,9 +349,9 @@ uv run python manage.py runserver
 | レイアウト継承 | `@extends` | 自動（同名レイアウト） | `{% extends %}` |
 | 差し込み位置 | `@yield` / `@section` | `yield` / `content_for` | `{% block %}` |
 | 出力（エスケープあり） | `{{ $x }}` | `<%= %>` | `{{ x }}` |
-| 出力（エスケープなし） | `{!! $x !!}` | `raw` | `{{ x|safe }}` |
+| 出力（エスケープなし） | `{!! $x !!}` | `raw` | `{{ x\|safe }}` |
 | 繰り返し | `@foreach` | `.each` | `{% for %}` |
 | 条件分岐 | `@if` | `if` | `{% if %}` |
 | ルートURL | `route()` | `article_path` | `{% url %}` |
-| 部分テンプート | `@include` | `render partial:` | `{% include %}` |
+| 部分テンプレート | `@include` | `render partial:` | `{% include %}` |
 | 404返却 | `abort(404)` | `head :not_found` | `raise Http404(...)` |
