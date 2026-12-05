@@ -1,0 +1,44 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}記事作成{% endblock %}
+
+{% block content %}
+  <h1>記事作成</h1>
+
+  {% if form.errors %}
+    <div class="alert-error">
+      <p>{{ form.errors|length }} 件の項目にエラーがあります。</p>
+      <ul>
+        {% for field, errors in form.errors.items %}
+          {% for error in errors %}
+            <li>{{ error }}</li>
+          {% endfor %}
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <form method="post" action="{% url "articles:store" %}">
+    {% csrf_token %}
+
+    <div class="field">
+      <label for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>
+      {{ form.title }}
+      {% for error in form.title.errors %}
+        <p class="error-message">{{ error }}</p>
+      {% endfor %}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.body.id_for_label }}">{{ form.body.label }}</label>
+      {{ form.body }}
+      {% for error in form.body.errors %}
+        <p class="error-message">{{ error }}</p>
+      {% endfor %}
+    </div>
+
+    <button type="submit">保存する</button>
+  </form>
+
+  <p><a href="{% url "articles:index" %}">一覧へ戻る</a></p>
+{% endblock %}

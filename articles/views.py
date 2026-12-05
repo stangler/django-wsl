@@ -1,5 +1,8 @@
 from django.shortcuts import render
 from django.http import HttpResponse, Http404
+from django.views.decorators.http import require_POST
+
+from .forms import ArticleForm
 
 
 ARTICLES = [
@@ -21,10 +24,17 @@ def show(request, pk):
 
 
 def create(request):
-    return HttpResponse("記事作成フォーム")
+    form = ArticleForm()
+    return render(request, "articles/create.html", {"form": form})
 
 
+@require_POST
 def store(request):
+    form = ArticleForm(request.POST)
+    if not form.is_valid():
+        # NG のときは入力値とエラーを抱えた form をそのまま再描画する
+        return render(request, "articles/create.html", {"form": form}, status=422)
+
     return HttpResponse("記事を保存しました")
 
 

@@ -3,7 +3,7 @@
 Django 学び直し用のリポジトリです。WSL 上の環境構築手順と、学習ダッシュボードで進めた内容のメモをここに残します。あとから見直して復習するための記録です。
 
 - 学習の進め方：ダッシュボードのモジュール順に、1日1時間ペースを目安
-- 進捗サマリ：**3 / 14 モジュール完了**（フェーズ1 進行中）
+- 進捗サマリ：**4 / 14 モジュール完了**（フェーズ1 進行中）
 
 ---
 
@@ -355,3 +355,221 @@ uv run python manage.py runserver
 | ルートURL | `route()` | `article_path` | `{% url %}` |
 | 部分テンプレート | `@include` | `render partial:` | `{% include %}` |
 | 404返却 | `abort(404)` | `head :not_found` | `raise Http404(...)` |
+
+---
+
+### 4. バリデーションとフォーム — 2026-12-06 ✅ 完了
+
+**やったこと**
+
+- `articles/forms.py` に `ArticleForm`（`forms.Form`）を作成。`title` は `max_length=100`（空は `CharField` の既定で必須）、`body` は `Textarea` ウィジェット付きの `CharField`
+- 記事はまだ DB に保存していないので `ModelForm` ではなく `forms.Form` を使った
+- `articles/views.py` の `create` で空の `ArticleForm()` をテンプレートに渡し、`store` を `@require_POST` にして `ArticleForm(request.POST)` → `form.is_valid()` で検証する形に変更
+- NG のときは `render(request, "articles/create.html", {"form": form}, status=422)` で、入力値とエラーを抱えた `form` を同じテンプレートに返す（入力値は `form` が自動で保持する）
+- `articles/templates/articles/create.html` を作成。`{% csrf_token %}` を入れ、エラーは全体の一覧と項目ごとの両方で表示
+- `config/settings.py` の `LANGUAGE_CODE = 'ja'` と `TIME_ZONE = 'Asia/Tokyo'` に変更（`USE_I18N = True` は既定のまま）
+- 空送信・title 101文字・title 100文字ちょうど・正常値の4パターンを curl で確認（結果は下の「手を動かす課題」の手順6）
+
+**他フレームワークとの違いメモ**
+
+- **バリデーションの置き場所が「フォームクラス」**というのが Django の特徴。Laravel は FormRequest（`rules()`）、Rails はモデル（`validates`）に書くが、Django は `forms.Form` / `ModelForm` の**フィールド定義そのもの**がバリデーションになる。`CharField(max_length=100)` と書いた時点で「必須・最大100文字」が決まり、別にルールを列挙する必要がない
+- Django のフォームは **HTML の生成まで担う**。`{{ form.title }}` で `<input>` が出力され、`value` に旧入力、`aria-invalid` と `aria-describedby` にエラー状態が入る。Laravel / Rails でもフォームビルダーはあるが、Django はテンプレート側の記述が最も少なくて済む
+- **Strong Parameters / `$fillable` に相当する仕組みが要らない**。Django はフォームクラスに定義したフィールド以外の入力を受け取らない（`form.cleaned_data` に載らない）。Laravel は `$fillable` で一括代入を守り、Rails は `permit` で許可するが、Django はフォームのフィールド定義がそのまま許可リストになる
+- **FormRequest の `authorize()` に相当するものはフォームに無い**。認可は `@login_required` や `user_passes_test` などのデコレータ、あるいは `PermissionRequiredMixin` で行う。Django のフォームは「入力の検証」だけに責務を絞っている
+- 検証失敗時の応答は、Django は `render(..., status=422)` で同じテンプレートを描き直す（Rails と同じ）。Laravel は 302 リダイレクト＋セッションに旧入力を持たせる違いがある
+- エラーメッセージの日本語化は、Django が `LANGUAGE_CODE = 'ja'` を設定するだけで **Django 同梱の翻訳（`django/conf/locale/ja/`）が効く**。メッセージを自分で書く必要はない。Laravel は `lang/ja/validation.php` を用意し、Rails は `config/locales/ja.yml` を書く（rails-i18n で補完）必要がある
+- `TIME_ZONE = 'Asia/Tokyo'` は、`USE_TZ = True` のとき「表示時のタイムゾーン」になる。DB には UTC で保存される
+
+**つまずいた点・注意点**
+
+- `LANGUAGE_CODE = 'ja'` にして `USE_I18N = True` が有効なら、Django 同梱の日本語訳がそのまま使われる。`USE_I18N = False` にすると英語のままになるので注意
+- `form.errors` は `ErrorDict` で、**キーはフィールド名、値はその項目のエラーリスト**。件数を出したいときは `form.errors|length`（エラーのある項目数）か、`form.errors.values` を回して合計する
+- `form.is_valid()` を呼ばないと `form.errors` は空のまま（検証が走らない）。`request.POST` を渡しただけでは検証されない
+- `store` に `@require_POST` を付けると GET は 405 になる。付ける前に GET でアクセスすると「記事を保存しました」が返っていたので、明示的に制限した
+- `{% csrf_token %}` を忘れると POST が 403 で弾かれる。curl で試すときは、`create/` を一度 GET して `csrfmiddlewaretoken` を取得し、Cookie と一緒に送る
+- `CharField` の既定は `required=True`（空文字を弾く）。`required=False` にすると必須でなくなる
+- `body` は `CharField` のままなので長さ制限がない。上限を設けるなら `max_length` を追加する
+- `LANGUAGE_CODE = 'ja'` にすると `django.contrib.admin` の管理画面も日本語になる
+
+#### 手を動かす課題：記事投稿フォームに forms.Form でバリデーションを入れ、エラー時に入力値を残す
+
+**1. フォームクラスを作成（`articles/forms.py`）**
+
+```python
+from django import forms
+
+
+class ArticleForm(forms.Form):
+    """記事投稿フォーム。
+
+    記事はまだ DB に保存していないので ModelForm ではなく forms.Form を使う。
+    ここで定義したバリデーション（必須・最大文字数）は is_valid() で検証される。
+    """
+
+    title = forms.CharField(
+        label="タイトル",
+        max_length=100,
+    )
+    body = forms.CharField(
+        label="本文",
+        widget=forms.Textarea(attrs={"rows": 6}),
+    )
+```
+
+**2. ロケール設定（`config/settings.py`）**
+
+```python
+# Internationalization
+# https://docs.djangoproject.com/en/6.1/topics/i18n/
+
+LANGUAGE_CODE = 'ja'
+
+TIME_ZONE = 'Asia/Tokyo'
+
+USE_I18N = True
+
+USE_TZ = True
+```
+
+**3. ビューを更新（`articles/views.py`）**
+
+```python
+from django.shortcuts import render
+from django.http import HttpResponse, Http404
+from django.views.decorators.http import require_POST
+
+from .forms import ArticleForm
+
+ARTICLES = [
+    {"id": 1, "title": "Djangoテンプレートの基本", "body": "レイアウト継承は {% extends %} を使う"},
+    {"id": 2, "title": "テンプレートタグ", "body": "{% for %} と {% if %} で繰り返しと分岐"},
+    {"id": 3, "title": "フィルタ", "body": "{{ value|safe }} でエスケープ解除"},
+]
+
+
+def index(request):
+    return render(request, "articles/index.html", {"articles": ARTICLES})
+
+
+def show(request, pk):
+    article = next((a for a in ARTICLES if a["id"] == pk), None)
+    if article is None:
+        raise Http404("記事が見つかりません")
+    return render(request, "articles/show.html", {"article": article})
+
+
+def create(request):
+    form = ArticleForm()
+    return render(request, "articles/create.html", {"form": form})
+
+
+@require_POST
+def store(request):
+    form = ArticleForm(request.POST)
+    if not form.is_valid():
+        # NG のときは入力値とエラーを抱えた form をそのまま再描画する
+        return render(request, "articles/create.html", {"form": form}, status=422)
+
+    return HttpResponse("記事を保存しました")
+
+
+def edit(request, pk):
+    return HttpResponse(f"記事編集フォーム: ID = {pk}")
+
+
+def update(request, pk):
+    return HttpResponse(f"記事を更新しました: ID = {pk}")
+
+
+def destroy(request, pk):
+    return HttpResponse(f"記事を削除しました: ID = {pk}")
+```
+
+**4. 投稿フォーム（`articles/templates/articles/create.html`）**
+
+```html
+{% extends "layouts/base.html" %}
+
+{% block title %}記事作成{% endblock %}
+
+{% block content %}
+  <h1>記事作成</h1>
+
+  {% if form.errors %}
+    <div class="alert-error">
+      <p>{{ form.errors|length }} 件の項目にエラーがあります。</p>
+      <ul>
+        {% for field, errors in form.errors.items %}
+          {% for error in errors %}
+            <li>{{ error }}</li>
+          {% endfor %}
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <form method="post" action="{% url "articles:store" %}">
+    {% csrf_token %}
+
+    <div class="field">
+      <label for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>
+      {{ form.title }}
+      {% for error in form.title.errors %}
+        <p class="error-message">{{ error }}</p>
+      {% endfor %}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.body.id_for_label }}">{{ form.body.label }}</label>
+      {{ form.body }}
+      {% for error in form.body.errors %}
+        <p class="error-message">{{ error }}</p>
+      {% endfor %}
+    </div>
+
+    <button type="submit">保存する</button>
+  </form>
+
+  <p><a href="{% url "articles:index" %}">一覧へ戻る</a></p>
+{% endblock %}
+```
+
+**5. レイアウトにエラー表示用のスタイルを追記（`articles/templates/layouts/base.html` の `<style>` 内）**
+
+```css
+.field { margin-bottom: 16px; }
+.field label { display: block; font-weight: bold; margin-bottom: 4px; }
+.field input[type="text"], .field textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font: inherit; }
+.error-message { color: #d32f2f; font-size: 0.9rem; margin: 4px 0 0; }
+.alert-error { border: 1px solid #d32f2f; background: #fdecea; color: #d32f2f; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
+.alert-error ul { margin: 8px 0 0; padding-left: 20px; }
+```
+
+**6. ブラウザで動作確認**
+
+```bash
+uv run python manage.py runserver
+```
+
+- `http://127.0.0.1:8000/articles/create/` → フォームが表示される
+- 空のまま送信 → 422 で「このフィールドは必須です。」が2件
+- タイトルに101文字入れて送信 → 「この値は 100 文字以下でなければなりません( 101 文字になっています)。」が表示され、入力した101文字と本文がフォームに残る
+- タイトル100文字ちょうど → 「記事を保存しました」
+- 正常な値 → 「記事を保存しました」
+
+#### Django と他フレームワークの対応表（バリデーション）
+
+| 項目 | Laravel | Rails | Django |
+|------|---------|-------|--------|
+| 検証の記述場所 | FormRequest の `rules()` | モデルの `validates` | フォームクラスのフィールド定義 |
+| 必須 | `'required'` | `presence: true` | `CharField`（既定で `required=True`） |
+| 最大文字数 | `'max:100'` | `length: { maximum: 100 }` | `CharField(max_length=100)` |
+| 許可する属性の制限 | モデルの `$fillable` / `$guarded` | Strong Parameters（`permit`） | フォームに定義したフィールドのみ |
+| 認可 | FormRequest の `authorize()` | Pundit / CanCanCan | `@login_required` などのデコレータ |
+| 検証済みデータの取得 | `$request->validated()` | `article_params` | `form.cleaned_data` |
+| 検証の呼び出し | アクション引数の型で自動 | `save` / `valid?` | `form.is_valid()` |
+| 検証失敗時の応答 | 302 リダイレクト＋セッション | `render :new, status: :unprocessable_content` | `render(..., status=422)` |
+| 入力値の復元 | `old('title')` を明示 | `form_with` が自動 | `{{ form.title }}` が自動 |
+| エラーの参照 | `$errors->first('title')` | `@article.errors.full_messages_for(:title)` | `form.title.errors` |
+| エラーの日本語化 | `lang/ja/validation.php` を自作 | `config/locales/ja.yml` を自作 | `LANGUAGE_CODE = 'ja'`（同梱の翻訳） |
+| ロケール設定 | `APP_LOCALE=ja` | `config.i18n.default_locale = :ja` | `LANGUAGE_CODE = 'ja'` |
