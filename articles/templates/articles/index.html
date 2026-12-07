@@ -3,14 +3,43 @@
 {% block title %}記事一覧{% endblock %}
 
 {% block content %}
-  <h1>記事一覧</h1>
+  <h1>記事一覧（公開済みのみ）</h1>
+
+  <p>
+    <a href="{% url "articles:create" %}">新規作成</a> /
+    <a href="{% url "articles:all" %}">管理用（すべて）</a>
+  </p>
+
   {% if articles %}
     <ul>
       {% for article in articles %}
-        <li><a href="{% url "articles:show" article.id %}">{{ article.title }}</a></li>
+        <li>
+          <a href="{% url "articles:show" article.pk %}">{{ article.title }}</a>
+          <small>（{{ article.published_at|date:"Y-m-d H:i" }} 公開）</small>
+        </li>
       {% endfor %}
     </ul>
   {% else %}
-    <p>記事なし</p>
+    <p>公開済みの記事なし</p>
   {% endif %}
+
+  {# コレクション操作（map / filter）の例 #}
+  <section class="collection-demo">
+    <h2>コレクション操作の例</h2>
+
+    <h3>map：公開済み記事のタイトル一覧を配列にする</h3>
+    <ul>
+      {% for title in titles %}
+        <li>{{ title }}</li>
+      {% endfor %}
+    </ul>
+
+    <h3>filter：本文が30文字以上の記事だけを取り出す</h3>
+    <p>{{ long_bodies|length }} 件 / 全 {{ articles|length }} 件</p>
+    <ul>
+      {% for article in long_bodies %}
+        <li>{{ article.title }}（{{ article.body|length }} 文字）</li>
+      {% endfor %}
+    </ul>
+  </section>
 {% endblock %}

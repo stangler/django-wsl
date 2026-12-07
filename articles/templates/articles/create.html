@@ -21,21 +21,7 @@
   <form method="post" action="{% url "articles:store" %}">
     {% csrf_token %}
 
-    <div class="field">
-      <label for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>
-      {{ form.title }}
-      {% for error in form.title.errors %}
-        <p class="error-message">{{ error }}</p>
-      {% endfor %}
-    </div>
-
-    <div class="field">
-      <label for="{{ form.body.id_for_label }}">{{ form.body.label }}</label>
-      {{ form.body }}
-      {% for error in form.body.errors %}
-        <p class="error-message">{{ error }}</p>
-      {% endfor %}
-    </div>
+    {% include "articles/_form_fields.html" %}
 
     <button type="submit">保存する</button>
   </form>

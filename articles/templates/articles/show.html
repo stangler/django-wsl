@@ -4,5 +4,26 @@
 
 {% block content %}
   {% include "components/card.html" with title=article.title content=article.body %}
-  <p><a href="{% url "articles:index" %}">一覧へ戻る</a></p>
+
+  <p>
+    公開日時:
+    {% if article.published_at %}
+      {{ article.published_at|date:"Y-m-d H:i" }}
+    {% else %}
+      未公開
+    {% endif %}
+    <span class="badge badge-{{ article.status }}">{{ article.status_label }}</span>
+  </p>
+
+  <p>
+    <a href="{% url "articles:edit" article.pk %}">編集する</a> /
+    <a href="{% url "articles:index" %}">一覧へ戻る</a>
+  </p>
+
+  {# 削除は確認ダイアログを挟むPOSTフォームで行う #}
+  <form method="post" action="{% url "articles:destroy" article.pk %}"
+        onsubmit="return confirm('本当に削除しますか？');">
+    {% csrf_token %}
+    <button type="submit" class="button-danger">削除する</button>
+  </form>
 {% endblock %}

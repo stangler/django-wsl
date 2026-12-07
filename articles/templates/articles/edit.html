@@ -1,0 +1,33 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}記事編集{% endblock %}
+
+{% block content %}
+  <h1>記事編集</h1>
+
+  {% if form.errors %}
+    <div class="alert-error">
+      <p>{{ form.errors|length }} 件の項目にエラーがあります。</p>
+      <ul>
+        {% for field, errors in form.errors.items %}
+          {% for error in errors %}
+            <li>{{ error }}</li>
+          {% endfor %}
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <form method="post" action="{% url "articles:update" article.pk %}">
+    {% csrf_token %}
+
+    {% include "articles/_form_fields.html" %}
+
+    <button type="submit">更新する</button>
+  </form>
+
+  <p>
+    <a href="{% url "articles:show" article.pk %}">詳細へ戻る</a> /
+    <a href="{% url "articles:index" %}">一覧へ戻る</a>
+  </p>
+{% endblock %}

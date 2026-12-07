@@ -1,0 +1,24 @@
+{# 作成・編集フォームで共通で使う入力欄 #}
+<div class="field">
+  <label for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>
+  {{ form.title }}
+  {% for error in form.title.errors %}
+    <p class="error-message">{{ error }}</p>
+  {% endfor %}
+</div>
+
+<div class="field">
+  <label for="{{ form.body.id_for_label }}">{{ form.body.label }}</label>
+  {{ form.body }}
+  {% for error in form.body.errors %}
+    <p class="error-message">{{ error }}</p>
+  {% endfor %}
+</div>
+
+<div class="field">
+  <label for="{{ form.published_at.id_for_label }}">{{ form.published_at.label }}</label>
+  {{ form.published_at }}
+  {% for error in form.published_at.errors %}
+    <p class="error-message">{{ error }}</p>
+  {% endfor %}
+</div>

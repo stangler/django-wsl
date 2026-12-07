@@ -5,6 +5,9 @@ app_name = "articles"
 
 urlpatterns = [
     path("", views.index, name="index"),
+    # "all" は <int:pk> より先に定義する。
+    # 逆の順だと "all" を pk として解釈しようとして 404 になる（int に変換できない）。
+    path("all/", views.all_articles, name="all"),
     path("create/", views.create, name="create"),
     path("store/", views.store, name="store"),
     path("<int:pk>/", views.show, name="show"),
