@@ -7,6 +7,60 @@ Django 学び直し用のリポジトリです。WSL 上の環境構築手順と
 
 ---
 
+## セットアップ手順（モジュール1の詳細記録）
+
+### 1. 前提
+
+- WSL2（Ubuntu）がセットアップ済みであること
+- mise と uv がインストール済みであること
+
+### 2. Python（mise 経由）
+
+```bash
+mise use python@3.12
+python --version
+```
+
+`mise use python@3.12`（@区切り）が正しい書式。`mise use python 3.12`（スペース区切り）は不正。
+
+### 3. プロジェクトの作成
+
+```bash
+cd ~/projects
+mkdir django-wsl && cd django-wsl
+uv venv && uv pip install django
+```
+
+`startproject` の末尾の `.` は「今のディレクトリに作る」指定なので、先に作業ディレクトリを用意しておく。以降のコマンドは、uv で作った仮想環境の中で実行する（`uv run` を付けるか、仮想環境を有効にする）。
+
+```bash
+uv run django-admin startproject config .
+uv run python manage.py startapp articles
+```
+
+### 4. アプリの登録
+
+`config/settings.py` の `INSTALLED_APPS` に `articles` を追加する。
+
+```python
+INSTALLED_APPS = [
+    # ...
+    "articles",
+]
+```
+
+追加しないと、テンプレートが見つからず `TemplateDoesNotExist` になる。
+
+### 5. 開発サーバーの起動
+
+```bash
+uv run python manage.py runserver
+```
+
+ブラウザで `http://127.0.0.1:8000` にアクセスすると、Django のウェルカムページが表示されます。
+
+---
+
 ## 学習メモ
 
 モジュールごとに「やったこと」「他フレームワークとの違い」「つまずいた点」を残します。新しいモジュールが終わるたびに、下に追記していきます。
